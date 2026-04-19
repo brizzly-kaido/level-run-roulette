@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Level Run Roulette</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #111;
+    color: white;
+}
+
+.header {
+    padding: 15px;
+    background: #1c1c1c;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+}
+
+.row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 6px;
+    border: none;
+}
+
+button {
+    padding: 10px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.add { background: #3b82f6; color: white; }
+.start { background: #22c55e; }
+.fail { background: #ef4444; color: white; }
+.next { background: #facc15; }
+
+.levelList {
+    margin-top: 20px;
+}
+
+.level {
+    background: #1b1b1b;
+    padding: 10px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+}
+
+.hidden { display: none; }
+
+.box {
+    margin-top: 20px;
+    padding: 15px;
+    background: #1c1c1c;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.levelImg {
+    width: 100%;
+    max-height: 200px;
+    object-fit: cover;
+    margin-top: 10px;
+    border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">Level Run Roulette</div>
+
+<div class="container">
+
+    <div class="row">
+        <input id="name" placeholder="Level name">
+        <input id="img" placeholder="Image URL (optional)">
+        <button class="add" onclick="addLevel()">Add</button>
+    </div>
+
+    <div class="row">
+        <input id="skipsInput" type="number" placeholder="Skips allowed">
+        <button class="add" onclick="saveData()">Save</button>
+        <button class="fail" onclick="loadData()">Load</button>
+        <button class="fail" onclick="clearData()">Clear</button>
+    </div>
+
+    <div class="levelList" id="levelList"></div>
+
+    <button class="start" onclick="startRun()">START RUN</button>
+
+    <div class="box hidden" id="runBox">
+
+        <h2 id="currentLevel"></h2>
+
+        <img id="levelImage" class="levelImg hidden">
+
+        <p id="goalText"></p>
+
+        <input id="percent" type="number" placeholder="% progress">
+
+        <br><br>
+
+        <button class="next" onclick="submit()">Submit</button>
+        <button class="next" onclick="skipLevel()">Skip</button>
+        <button class="fail" onclick="fail()">Give Up</button>
+        <button class="add" onclick="restartRun()">Restart</button>
+
+        <p id="status"></p>
+
+    </div>
+
+</div>
+
+<script>
+
+let levels = [];
+let runOrder = [];
+let index = 0;
+
+let baseGoals = [];
+let carry = 0;
+let skips = 0;
+
+function addLevel() {
+    let name = document.getElementById("name").value.trim();
+    let img = document.getElementById("img").value.trim();
+
+    if (!name) return;
+
+    levels.push({ name, img });
+
+    document.getElementById("name").value = "";
+    document.getElementById("img").value = "";
+
+    render();
+}
+
+function render() {
+    let list = document.getElementById("levelList");
+    list.innerHTML = "";
+
+    levels.forEach((lvl, i) => {
+        let div = document.createElement("div");
+        div.className = "level";
+        div.innerHTML = `
+            <span>#${i + 1} ${lvl.name}</span>
+            <button onclick="remove(${i})">Remove</button>
+        `;
+        list.appendChild(div);
+    });
+}
+
+function remove(i) {
+    levels.splice(i, 1);
+    render();
+}
+
+function startRun() {
+    if (levels.length === 0) return;
+
+    skips = Number(document.getElementById("skipsInput").value) || 0;
+
+    runOrder = [...levels].sort(() => Math.random() - 0.5);
+    index = 0;
+    carry = 0;
+
+    baseGoals = runOrder.map((_, i) =>
+        Math.round(((i + 1) / runOrder.length) * 100)
+    );
+
+    document.getElementById("runBox").classList.remove("hidden");
+
+    showLevel();
+}
+
+function showLevel() {
+    let lvl = runOrder[index];
+    let required = baseGoals[index] + carry;
+
+    document.getElementById("currentLevel").innerText =
+        "Level " + (index + 1) + ": " + lvl.name;
+
+    document.getElementById("goalText").innerText =
+        "Goal: " + required + "% | Skips: " + skips;
+
+    let img = document.getElementById("levelImage");
+
+    if (lvl.img) {
+        img.src = lvl.img;
+        img.classList.remove("hidden");
+    } else {
+        img.classList.add("hidden");
+    }
+
+    document.getElementById("percent").value = "";
+    document.getElementById("status").innerText = "";
+}
+
+function submit() {
+    let val = Number(document.getElementById("percent").value);
+    if (isNaN(val)) return;
+
+    let required = baseGoals[index] + carry;
+
+    if (val >= required) {
+        carry = val - required;
+
+        document.getElementById("status").innerText =
+            "✔ Cleared! +" + carry + " carry";
+
+        next();
+    } else {
+        document.getElementById("status").innerText = "❌ Failed run!";
+        carry = 0;
+    }
+}
+
+function skipLevel() {
+    if (skips <= 0) return;
+
+    skips--;
+    carry = 0;
+
+    document.getElementById("status").innerText = "⏭ Skipped!";
+    next();
+}
+
+function next() {
+    index++;
+
+    if (index >= runOrder.length) {
+        document.getElementById("status").innerText = "🏆 RUN COMPLETE!";
+        return;
+    }
+
+    setTimeout(showLevel, 400);
+}
+
+function fail() {
+    index = 0;
+    carry = 0;
+    if (runOrder.length > 0) showLevel();
+}
+
+function restartRun() {
+    index = 0;
+    carry = 0;
+    skips = Number(document.getElementById("skipsInput").value) || 0;
+
+    runOrder = [...levels].sort(() => Math.random() - 0.5);
+
+    baseGoals = runOrder.map((_, i) =>
+        Math.round(((i + 1) / runOrder.length) * 100)
+    );
+
+    showLevel();
+}
+
+/* 💾 SAVE SYSTEM */
+function saveData() {
+    localStorage.setItem("levels", JSON.stringify(levels));
+    localStorage.setItem("skips", document.getElementById("skipsInput").value);
+    alert("Saved!");
+}
+
+function loadData() {
+    let savedLevels = localStorage.getItem("levels");
+    let savedSkips = localStorage.getItem("skips");
+
+    if (savedLevels) {
+        levels = JSON.parse(savedLevels);
+        render();
+    }
+
+    if (savedSkips) {
+        document.getElementById("skipsInput").value = savedSkips;
+    }
+
+    alert("Loaded!");
+}
+
+function clearData() {
+    localStorage.clear();
+    levels = [];
+    render();
+    alert("Cleared!");
+}
+
+</script>
+
+</body>
+</html>
